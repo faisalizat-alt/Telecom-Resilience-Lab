@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "Please cite the specific software version used in your experiment."
+title: "Telecom Resilience Lab"
+type: software
+authors:
+  - family-names: Rahman
+    given-names: Faisal
+version: "1.0.0"
+repository-code: "https://github.com/faisalizat-alt/Telecom-Resilience-Lab"
+abstract: "AI-assisted offline research software for comparing synthetic telecom risk rankings, optical restoration and service scheduling."

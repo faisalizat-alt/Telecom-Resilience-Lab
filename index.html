@@ -1,0 +1,71 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Telecom Resilience Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f4;color:#163247;font:15px/1.5 system-ui}header{background:#102b40;color:white;padding:22px 5%;font-weight:700;font-size:19px}header span{font:12px monospace;color:#84edce;float:right;margin-top:6px}
+main{display:grid;grid-template-columns:225px 1fr;gap:28px;max-width:1250px;padding:32px 4%;margin:auto}article{min-width:0}button,select{font:inherit;color:inherit;border:1px solid #cfdbdf;background:white;padding:8px 12px;border-radius:7px;cursor:pointer}nav button{text-align:left;font-size:14px;width:100%;margin:3px 0;border-color:transparent;background:transparent}button:hover,button.active{background:#124c55;color:white}h1{font-size:clamp(26px,4vw,38px);letter-spacing:-1.3px;margin:4px 0}h2{font-size:19px;margin:0 0 14px}small{color:#176c68;font:bold 12px monospace;letter-spacing:1px}section{background:white;border:1px solid #dbe4e7;border-radius:13px;margin:16px 0;padding:20px;overflow:auto}.row{display:flex;gap:18px;flex-wrap:wrap;align-items:center}label{font-size:13px;display:grid;gap:5px;flex:1;min-width:118px}input{accent-color:#007768;width:100%}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}th,td{padding:9px;border-bottom:1px solid #edf2f4;white-space:nowrap}td:first-child,th:first-child{text-align:left}th{font-size:12px;color:#52707d}b{color:#007169}p{margin:8px 0;color:#486273}.track{background:#edf2f4;border-radius:6px;margin:4px 0 10px}.bar{height:9px;border-radius:6px;background:#008277}svg{width:100%;min-width:450px}footer{font-size:13px;color:#486273}a{color:#00635e}@media(max-width:760px){main{display:block;padding:16px}nav{display:flex;overflow:auto;margin-bottom:17px}nav button{white-space:nowrap}header span{float:none;display:block}section{padding:14px}}
+</style>
+<header>◈ &nbsp; Telecom Resilience Lab <span>V1.0.0 &nbsp; / &nbsp; SYNTHETIC DATA</span></header>
+<main><aside><small>EXPERIMENTS</small><nav></nav><button id=export>↓ Export scores</button></aside><article>
+<small id=tag></small><h1 id=title></h1><p id=desc></p>
+<section class=row><label>Random seed<select id=seed><option>42<option>43<option>44<option>45<option>46</select></label><label>Test conditions<select id=shift><option value=0>Matched<option value=4>Changed risk factors</select></label><label>Review budget<select id=k><option>20<option selected>60<option>120</select></label></section>
+<div id=panel></div><div id=result></div>
+<footer>AI-assisted research prototype • Faisal Rahman • No live network data or independent validation. Each model trains on 800 simulated records and ranks 400 unseen records. Scenario sliders change a single example, leaving the benchmark fixed.</footer>
+</article></main>
+<script src="engine.js"></script><script>
+const $=id=>document.getElementById(id),val=id=>Number($(id).value);
+const names=[...tasks.map(t=>t[0]),'ResilienceBench-USA'];
+let current=0,runs=[];
+const pct=x=>(100*x).toFixed(1)+'%';
+const table=(headers,rows)=>'<table><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</table>';
+const box=(title,content)=>'<section><h2>'+title+'</h2>'+content+'</section>';
+const select=(id,label,options)=>'<label>'+label+'<select id="'+id+'">'+options.map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select></label>';
+const bar=(label,value)=>label+' <b>'+pct(value)+'</b><div class=track><div class=bar style="width:'+pct(value)+'"></div></div>';
+const methods=['model','baseline','mean'],labels=['Logistic model','First signal','Equal weights'];
+function refresh(){
+ runs=tasks.map((_,i)=>experiment(i,val('seed'),val('shift')));
+ show(current);
+}
+function show(i){
+ current=i;
+ document.querySelector('nav').innerHTML=names.map((n,j)=>'<button class="'+(j===i?'active':'')+'" onclick="show('+j+')">'+String(j+1).padStart(2,'0')+' &nbsp; '+n+'</button>').join('');
+ $('tag').textContent='LAB '+String(i+1).padStart(2,'0')+' / 10';
+ $('title').textContent=names[i];
+ $('desc').textContent=i===9?'Compare recall at the same review budget. All scenarios are fictional. No U.S. operator records are used.':'Target event · '+tasks[i][1];
+ let extra='';
+ if(!i)extra=box('Fiber restoration simulator','<div class=row>'+select('tech','Access',[[1,'GPON'],[2,'XGS-PON']])+select('split','Split ratio',[32,16,64].map(v=>[v,'1 : '+v]))+select('cut','Cable cut',[[4,'Feeder'],[-1,'None'],...[0,1,2,3].map(j=>[j,'Branch '+(j+1)])])+select('spare','Spare capacity',[128,0,64,256,512,1024].map(v=>[v,v+' units']))+select('loss','Extra loss',[0,3,6,9,12].map(v=>[v,v+' dB']))+'</div><div id=network></div>');
+ if(i===7)extra=box('Sleep policy',select('limit','Maximum overload risk',[[.1,'10%'],[.2,'20%'],[.4,'40%']])+'<p id=energy></p>');
+ $('panel').innerHTML=extra+(i===9?'':box('Explore one case','<div class=row>'+tasks[i][2].split('|').map((s,j)=>'<label>'+s+'<input id=x'+j+' type=range min=0 max=100 value='+(70-j*15)+'></label>').join('')+'</div><div id=risk></div>'));
+ draw();
+}
+function draw(){
+ const i=current,k=val('k');
+ if(i===9){
+  $('result').innerHTML=box('Event recall · '+k+' reviews per scenario',table(['Scenario',...labels],runs.map((r,j)=>[names[j],...methods.map(m=>pct(metrics(r.test,k,m).recall))]))+'<p>The first signal is the first slider in each experiment. Equal weights ranks the average of all three. Changed risk factors increase the influence of the first signal and reduce the influence of the third.</p>');return;
+ }
+ const {test,w,score}=runs[i],x=range(3).map(j=>val('x'+j)/100);
+ $('risk').innerHTML=bar('Estimated event probability',score(x))+'<p>Log-odds contributions relative to midpoint inputs. Intercept '+w[0].toFixed(2)+'.</p>'+table(['Signal','Level','Contribution'],tasks[i][2].split('|').map((s,j)=>[s,pct(x[j]),((2*x[j]-1)*w[j+1]).toFixed(2)]));
+ if(!i){
+  const f=fiber(val('split'),val('cut'),val('spare'),val('loss'),val('tech')===1?'GPON':'XGS-PON');
+  $('network').innerHTML='<svg viewBox="0 0 600 186" role="img" aria-label="Branch service states"><rect x="5" y="72" width="90" height="40" rx="8" fill="#15364a"/><text x="32" y="98" fill="white">OLT</text>'+f.branches.map(b=>{
+   let y=23+46*b.j,c=b.up?(b.restored?'#356cbd':'#00836a'):'#bb493e';
+   return '<path d="M95 92 H160 V'+y+' H250" fill="none" stroke="'+c+'" stroke-width="3"/><circle cx="250" cy="'+y+'" r="6" fill="'+c+'"/><text x="270" y="'+(y+5)+'" fill="'+c+'">B'+(b.j+1)+' · '+b.margin.toFixed(1)+' dB · '+(b.up?b.restored?'Restored':'Online':'Offline')+'</text>'
+  }).join('')+'</svg><b>'+f.offline+' of '+4*val('split')+' homes offline</b> · '+f.room+' spare units left<p>Illustrative 30 dB budget. A backup reconnects entire branches in order if margin and capacity permit. The optical simulation is separate from the statistical model below.</p>';
+ }
+ if(i===7){let e=energy(test,val('limit'));$('energy').textContent=e.sleep+' sites asleep for one hour · '+e.saved.toFixed(1)+' kWh modeled savings · '+e.overloads+' overload events among sleeping sites. Assumes 0.4 kW saved per site below 35% utilization.'}
+ let output='';
+ if([1,3,5].includes(i)){
+  const d=dispatch(i,test);
+  output=box(['','Dependent services','','Remote community repairs','','Emergency dispatch'][i],'<p>One crew, six hypothetical jobs. Expected weighted delay falls from '+d.before+' to '+d.after+' service-minutes when ranked by expected impact per repair minute.'+(i===5?' Essential sites receive triple weight.':'')+'</p>'+table(['Order','Site','Service units','Minutes','Risk'],d.sorted.map((r,j)=>[j+1,r.id+(i===5&&r.critical?' ★':''),r.weight,r.minutes,pct(r.risk)])));
+ }
+ $('result').innerHTML=output+box('Held-out comparison · '+k+' reviews',table(['Method','Hits','False alerts','Misses','Precision','Recall'],methods.map((m,j)=>{
+  const a=metrics(test,k,m);return [labels[j],a.hits,a.falseAlerts,a.misses,pct(a.precision),pct(a.recall)]
+ }))+'<p>First signal ranks '+tasks[i][2].split('|')[0].toLowerCase()+'. Equal weights ranks the mean of all three indicators.</p>');
+}
+$('panel').oninput=draw;
+for(const id of ['seed','shift','k'])$(id).onchange=refresh;
+$('export').onclick=()=>{
+ const csv=['scenario,seed,shift,id,x1,x2,x3,event,model,baseline,mean'];
+ runs.forEach(({test},i)=>test.forEach(r=>csv.push([names[i],val('seed'),val('shift'),r.id,...r.x,r.y,r.model,r.baseline,r.mean].join(','))));
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv.join('\n')],{type:'text/csv'}));a.download='synthetic-scores.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+refresh();
+</script></html>
